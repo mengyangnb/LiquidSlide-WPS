@@ -6,17 +6,17 @@
 
 An unofficial, local-first liquid glass add-in for WPS Presentation on Windows and macOS. Based on [LiquidSlide](https://github.com/ZiChen-Whisper/LiquidSlide) by ZiChen-Whisper.
 
-[![9 秒动态演示：玻璃卡片、逐行放大、单程折射](docs/media/preview.webp)](https://raw.githubusercontent.com/mengyangnb/LiquidSlide-WPS/main/docs/media/LiquidSlide.mp4)
+[![9 秒动态演示：四种玻璃材质、论文首页放大、单程折射](docs/media/preview.webp)](https://raw.githubusercontent.com/mengyangnb/LiquidSlide-WPS/main/docs/media/LiquidSlide.mp4)
 
 **[观看 9 秒高清演示 ↗](https://raw.githubusercontent.com/mengyangnb/LiquidSlide-WPS/main/docs/media/LiquidSlide.mp4)**　·　1280 × 720　·　30 fps　·　静音
 
-预览使用插件的光学渲染代码合成。网页循环展示，幻灯片中的移动镜片默认单程。实际 GIF 的颜色和帧率会受文稿及 WPS 版本影响。
+开场展示通透、珍珠、曜黑和磨砂四种材质。放大镜从 Vaswani 等人的《Attention Is All You Need》（NIPS 2017）首页标题移到摘要。镜片效果使用插件的光学渲染代码合成。网页循环展示，幻灯片中的移动镜片默认单程。实际 GIF 的颜色和帧率会受文稿及 WPS 版本影响。
 
 ## 插件面板与效果
 
 <table>
 <tr><td width="32%" valign="top"><img src="docs/media/panel.png" alt="LiquidSlide 插件侧栏，含材质、折射和移动镜片设置"></td>
-<td width="68%" valign="top"><img src="docs/media/focus.jpg" alt="放大镜提亮当前行并压暗周围文字"><br><strong>放大镜</strong> · 逐行聚焦，适合论文讲解。<br><br>
+<td width="68%" valign="top"><img src="docs/media/focus.jpg" alt="放大镜聚焦 Attention Is All You Need 首页摘要"><br><strong>放大镜</strong> · 聚焦摘要中介绍 Transformer 的两行文字。<br><br>
 <img src="docs/media/lens.jpg" alt="圆形晶体镜片经过 LiquidSlide 标题"><br><strong>晶体水滴</strong> · 让镜片从标题一侧移动到另一侧。</td></tr>
 </table>
 
