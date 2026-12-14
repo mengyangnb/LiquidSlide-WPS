@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiquidSlide · 动态玻璃</title>
+<link rel="stylesheet" href="panel.css">
+<style>
+#stage{height:105px}.bar,.dial{display:flex;align-items:center;gap:6px;margin:6px 0}.bar>*{flex:1;min-width:0}.bar button,select,#custom{font-size:12px;padding:5px 3px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);min-height:30px}
+.bar button:hover,.bar .active{color:var(--blue);border-color:var(--blue)}
+.dial input{flex:1;min-width:30px}.dial span{width:64px}.dial b{width:48px;text-align:right;font:12px monospace;color:var(--blue)}
+#feedback,#route{font-size:12px;line-height:1.5;margin:5px 0;color:var(--sub);overflow-wrap:anywhere}#feedback{color:var(--blue)}
+details{border-top:1px solid var(--line);padding:7px 0}summary{cursor:pointer;font-weight:600}#make{background:var(--blue);color:white}input[type=color]{width:34px;vertical-align:middle}fieldset{margin:3px 0}.swatches i{height:29px}
+</style></head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h13v12H7z" fill="#aecfff"/><rect x="3" y="8" width="14" height="12" rx="4" fill="#225ef7"/><path stroke="#fff" stroke-width="1.6" stroke-linecap="round" d="M6 15q2-4 4-1t4-1" fill="none"/></svg>LiquidSlide</div><button class="ghost" onclick="location.reload()">刷新</button>
+    <button id="reset" class="ghost" title="重置材质和参数"><svg viewBox="0 0 20 20"><path d="M4 6a7 7 0 1 1-.8 6M4 2v4h4"/></svg>重置</button>
+  </header>
+  <div class="bar"><button id="liquid">液态玻璃</button><button id="magnify">放大镜</button><button id="fade">渐变磨砂</button></div>
+  <div id="stage">
+    <div id="empty">
+      <span>先在幻灯片上选中一个形状</span>
+      <button id="capture"><svg viewBox="0 0 20 20"><path d="M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4"/><circle cx="10" cy="10" r="3"/></svg><span>预览流动效果</span></button>
+    </div>
+    <canvas id="motionCanvas" hidden aria-label="玻璃效果实时预览" width="480" height="240"></canvas>
+    <button id="pause" hidden aria-label="暂停预览" title="暂停预览">
+      <svg viewBox="0 0 18 18"><path id="pauseIcon" d="M6 4v10m6-10v10"/></svg>
+    </button>
+  </div>
+  <div class="stage-caption">
+    <span id="shapeLabel">支持矩形、圆角矩形和椭圆</span>
+    <button class="ghost" id="recapture" hidden><svg viewBox="0 0 20 20"><path d="M16 8a6 6 0 1 0 0 4M16 4v4h-4"/></svg>刷新选区</button>
+  </div>
+  <fieldset id="materials">
+    <legend>材质</legend>
+    <div class="swatches">
+      <label><input type="radio" name="preset" value="clear" checked><i aria-hidden="true"></i>通透</label>
+      <label><input type="radio" name="preset" value="white"><i aria-hidden="true"></i>珍珠</label>
+      <label><input type="radio" name="preset" value="black"><i aria-hidden="true"></i>曜黑</label>
+      <label><input type="radio" name="preset" value="frost"><i aria-hidden="true"></i>磨砂</label>
+    </div>
+  </fieldset>
+  <div class="slider"><label for="strength">折射强度</label><output id="amount" for="strength">75%</output>
+    <input type="range" id="strength" min="0" max="1" step="0.01" value=".75"></div>
+<div class="bar"><button id="crystal">晶体水滴</button><button id="prism">棱镜色散</button><select id="profile"><option>平顶弧面</option><option>圆弧透镜</option></select></div><div id="quick"></div>
+<button id="direct" class="main" style="width:100%">应用玻璃到选中形状</button>
+<div id="feedback" role="status">支持多选 · 点击应用写入原图形</div>
+<details id="fine"><summary>玻璃质感与边光</summary><div id="tune"></div>
+<div class="bar"><label>玻璃色 <input type="color" id="tint" value="#ffffff"></label><label>边缘色 <input type="color" id="rim" value="#ffffff"></label></div>
+<div class="bar"><select id="edge"><option>双向边光</option><option>环形边光</option><option>无边光</option></select><select id="grad"><option>向下渐变</option><option>向上渐变</option><option>向右渐变</option><option>向左渐变</option><option>均匀</option></select></div>
+<div class="bar"><input id="custom" placeholder="预设名称" maxlength="28"><button id="remember">保存预设</button><select id="saved"><option value="">我的预设</option></select></div></details>
+<details open><summary>移动镜片</summary>
+<div class="bar"><button id="from">设置起点</button><button id="to">设置终点</button><button id="make">生成动画</button></div>
+<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="returnTrip">往返一次（默认单程，终点停留）</label><div id="route">移动同一空白形状后设置终点，可调整大小。</div>
+<div class="bar"><select id="duration"><option value="2">单程 2 秒</option><option value="1">单程 1 秒</option><option value="3">单程 3 秒</option><option value="4">单程 4 秒</option></select><button id="undoPath">还原镜片</button><button id="undim">取消压暗</button></div></details>
+<details><summary>原版流动动画与 GIF</summary>
+  <div class="slider"><label for="speed">流动速度</label><output id="rate" for="speed">1×</output>
+    <input type="range" id="speed" min=".5" max="2" step=".1" value="1"></div>
+  <footer>
+    <button id="embed" class="main" disabled><svg viewBox="0 0 20 20"><path d="M3 12q2-6 7-2t7-2M3 16q2-6 7-2t7-2M3 8q2-6 7-2t7-2"/></svg><span>插入动态玻璃</span></button>
+    <div class="secondary"><button id="apply" hidden disabled>静态填充</button><button id="saveGif" hidden disabled>下载 GIF</button></div>
+    <p id="status" role="status" aria-live="polite">编辑时可能只显示首帧，请在放映时检查动效。</p>
+  </footer></details>
+</main>
+<script src="motion.js"></script><script>/* gifenc 1.0.3, MIT; see licenses/gifenc-MIT.md */
+;(function(){ const module={exports:{}}; const exports=module.exports; var __defProp = Object.defineProperty;
+var __markAsModule = (target) => __defProp(target, "__esModule", {value: true});
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, {get: all[name], enumerable: true});
+};
+
+// src/index.js
+__markAsModule(exports);
+__export(exports, {
+  GIFEncoder: () => GIFEncoder,
+  applyPalette: () => applyPalette,
+  default: () => src_default,
+  nearestColor: () => nearestColor,
+  nearestColorIndex: () => nearestColorIndex,
+  nearestColorIndexWithDistance: () => nearestColorIndexWithDistance,
+  prequantize: () => prequantize,
+  quantize: () => quantize,
+  snapColorsToPalette: () => snapColorsToPalette
+});
+
+// src/constants.js
+var constants_default = {
+  signature: "GIF",
+  version: "89a",
+  trailer: 59,
+  extensionIntroducer: 33,
+  applicationExtensionLabel: 255,
+  graphicControlExtensionLabel: 249,
+  imageSeparator: 44,
+  signatureSize: 3,
+  versionSize: 3,
+  globalColorTableFlagMask: 128,
+  colorResolutionMask: 112,
+  sortFlagMask: 8,
+  globalColorTableSizeMask: 7,
+  applicationIdentifierSize: 8,
+  applicationAuthCodeSize: 3,
+  disposalMethodMask: 28,
+  userInputFlagMask: 2,
+  transparentColorFlagMask: 1,
+  localColorTableFlagMask: 128,
+  interlaceFlagMask: 64,
+  idSortFlagMask: 32,
+  localColorTableSizeMask: 7
+};
+
+// src/stream.js
+function createStream(initialCapacity = 256) {
+  let cursor = 0;
+  let contents = new Uint8Array(initialCapacity);
+  return {
+    get buffer() {
+      return contents.buffer;
+    },
+    reset() {
+      cursor = 0;
+    },
+    bytesView() {
+      return contents.subarray(0, cursor);
+    },
+    bytes() {
+      return contents.slice(0, cursor);
+    },
+    writeByte(byte) {
+      expand(cursor + 1);
+      contents[cursor] = byte;
+      cursor++;
+    },
+    writeBytes(data, offset = 0, byteLength = data.length) {
+      expand(cursor + byteLength);
+      for (let i = 0; i < byteLength; i++) {
+        contents[cursor++] = data[i + offset];
+      }
+    },
+    writeBytesView(data, offset = 0, byteLength = data.byteLength) {
+      expand(cursor + byteLength);
+      contents.set(data.subarray(offset, offset + byteLength), cursor);
+      cursor += byteLength;
+    }
+  };
+  function expand(newCapacity) {
+    var prevCapacity = contents.length;
+    if (prevCapacity >= newCapacity)
+      return;
+    var CAPACITY_DOUBLING_MAX = 1024 * 1024;
+    newCapacity = Math.max(newCapacity, prevCapacity * (prevCapacity < CAPACITY_DOUBLING_MAX ? 2 : 1.125) >>> 0);
+    if (prevCapacity != 0)
+      newCapacity = Math.max(newCapacity, 256);
+    const oldContents = contents;
+    contents = new Uint8Array(newCapacity);
+    if (cursor > 0)
+      contents.set(oldContents.subarray(0, cursor), 0);
+  }
+}
+
+// src/lzwEncode.js
+var BITS = 12;
+var DEFAULT_HSIZE = 5003;
+var MASKS = [
+  0,
+  1,
+  3,
+  7,
+  15,
+  31,
+  63,
+  127,
+  255,
+  511,
+  1023,
+  2047,
+  4095,
+  8191,
+  16383,
+  32767,
+  65535
+];
+function lzwEncode(width, height, pixels, colorDepth, outStream = createStream(512), accum = new Uint8Array(256), htab = new Int32Array(DEFAULT_HSIZE), codetab = new Int32Array(DEFAULT_HSIZE)) {
+  const hsize = htab.length;
+  const initCodeSize = Math.max(2, colorDepth);
+  accum.fill(0);
+  codetab.fill(0);
+  htab.fill(-1);
+  let cur_accum = 0;
+  let cur_bits = 0;
+  const init_bits = initCodeSize + 1;
+  const g_init_bits = init_bits;
+  let clear_flg = false;
+  let n_bits = g_init_bits;
+  let maxcode = (1 << n_bits) - 1;
+  const ClearCode = 1 << init_bits - 1;
+  const EOFCode = ClearCode + 1;
+  let free_ent = ClearCode + 2;
+  let a_count = 0;
+  let ent = pixels[0];
+  let hshift = 0;
+  for (let fcode = hsize; fcode < 65536; fcode *= 2) {
+    ++hshift;
+  }
+  hshift = 8 - hshift;
+  outStream.writeByte(initCodeSize);
+  output(ClearCode);
+  const length = pixels.length;
+  for (let idx = 1; idx < length; idx++) {
+    next_block: {
+      const c = pixels[idx];
+      const fcode = (c << BITS) + ent;
+      let i = c << hshift ^ ent;
+      if (htab[i] === fcode) {
+        ent = codetab[i];
+        break next_block;
+      }
+      const disp = i === 0 ? 1 : hsize - i;
+      while (htab[i] >= 0) {
+        i -= disp;
+        if (i < 0)
+          i += hsize;
+        if (htab[i] === fcode) {
+          ent = codetab[i];
+          break next_block;
+        }
+      }
+      output(ent);
+      ent = c;
+      if (free_ent < 1 << BITS) {
+        codetab[i] = free_ent++;
+        htab[i] = fcode;
+      } else {
+        htab.fill(-1);
+        free_ent = ClearCode + 2;
+        clear_flg = true;
+        output(ClearCode);
+      }
+    }
+  }
+  output(ent);
+  output(EOFCode);
+  outStream.writeByte(0);
+  return outStream.bytesView();
+  function output(code) {
+    cur_accum &= MASKS[cur_bits];
+    if (cur_bits > 0)
+      cur_accum |= code << cur_bits;
+    else
+      cur_accum = code;
+    cur_bits += n_bits;
+    while (cur_bits >= 8) {
+      accum[a_count++] = cur_accum & 255;
+      if (a_count >= 254) {
+        outStream.writeByte(a_count);
+        outStream.writeBytesView(accum, 0, a_count);
+        a_count = 0;
+      }
+      cur_accum >>= 8;
+      cur_bits -= 8;
+    }
+    if (free_ent > maxcode || clear_flg) {
+      if (clear_flg) {
+        n_bits = g_init_bits;
+        maxcode = (1 << n_bits) - 1;
+        clear_flg = false;
+      } else {
+        ++n_bits;
+        maxcode = n_bits === BITS ? 1 << n_bits : (1 << n_bits) - 1;
+      }
+    }
+    if (code == EOFCode) {
+      while (cur_bits > 0) {
+        accum[a_count++] = cur_accum & 255;
+        if (a_count >= 254) {
+          outStream.writeByte(a_count);
+          outStream.writeBytesView(accum, 0, a_count);
+          a_count = 0;
+        }
+        cur_accum >>= 8;
+        cur_bits -= 8;
+      }
+      if (a_count > 0) {
+        outStream.writeByte(a_count);
+        outStream.writeBytesView(accum, 0, a_count);
+        a_count = 0;
+      }
+    }
+  }
+}
+var lzwEncode_default = lzwEncode;
+
+// src/rgb-packing.js
+function rgb888_to_rgb565(r, g, b) {
+  return r << 8 & 63488 | g << 2 & 992 | b >> 3;
+}
+function rgba8888_to_rgba4444(r, g, b, a) {
+  return r >> 4 | g & 240 | (b & 240) << 4 | (a & 240) << 8;
+}
+function rgb888_to_rgb444(r, g, b) {
+  return r >> 4 << 8 | g & 240 | b >> 4;
+}
+
+// src/pnnquant2.js
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+function sqr(value) {
+  return value * value;
+}
+function find_nn(bins, idx, hasAlpha) {
+  var nn = 0;
+  var err = 1e100;
+  const bin1 = bins[idx];
+  const n1 = bin1.cnt;
+  const wa = bin1.ac;
+  const wr = bin1.rc;
+  const wg = bin1.gc;
+  const wb = bin1.bc;
+  for (var i = bin1.fw; i != 0; i = bins[i].fw) {
+    const bin = bins[i];
+    const n2 = bin.cnt;
+    const nerr2 = n1 * n2 / (n1 + n2);
+    if (nerr2 >= err)
+      continue;
+    var nerr = 0;
+    if (hasAlpha) {
+      nerr += nerr2 * sqr(bin.ac - wa);
+      if (nerr >= err)
+        continue;
+    }
+    nerr += nerr2 * sqr(bin.rc - wr);
+    if (nerr >= err)
+      continue;
+    nerr += nerr2 * sqr(bin.gc - wg);
+    if (nerr >= err)
+      continue;
+    nerr += nerr2 * sqr(bin.bc - wb);
+    if (nerr >= err)
+      continue;
+    err = nerr;
+    nn = i;
+  }
+  bin1.err = err;
+  bin1.nn = nn;
+}
+function create_bin() {
+  return {
+    ac: 0,
+    rc: 0,
+    gc: 0,
+    bc: 0,
+    cnt: 0,
+    nn: 0,
+    fw: 0,
+    bk: 0,
+    tm: 0,
+    mtm: 0,
+    err: 0
+  };
+}
+function create_bin_list(data, format) {
+  const bincount = format === "rgb444" ? 4096 : 65536;
+  const bins = new Array(bincount);
+  const size = data.length;
+  if (format === "rgba4444") {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const a = color >> 24 & 255;
+      const b = color >> 16 & 255;
+      const g = color >> 8 & 255;
+      const r = color & 255;
+      const index = rgba8888_to_rgba4444(r, g, b, a);
+      let bin = index in bins ? bins[index] : bins[index] = create_bin();
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.ac += a;
+      bin.cnt++;
+    }
+  } else if (format === "rgb444") {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const b = color >> 16 & 255;
+      const g = color >> 8 & 255;
+      const r = color & 255;
+      const index = rgb888_to_rgb444(r, g, b);
+      let bin = index in bins ? bins[index] : bins[index] = create_bin();
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.cnt++;
+    }
+  } else {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const b = color >> 16 & 255;
+      const g = color >> 8 & 255;
+      const r = color & 255;
+      const index = rgb888_to_rgb565(r, g, b);
+      let bin = index in bins ? bins[index] : bins[index] = create_bin();
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.cnt++;
+    }
+  }
+  return bins;
+}
+function quantize(rgba, maxColors, opts = {}) {
+  const {
+    format = "rgb565",
+    clearAlpha = true,
+    clearAlphaColor = 0,
+    clearAlphaThreshold = 0,
+    oneBitAlpha = false
+  } = opts;
+  if (!rgba || !rgba.buffer) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (!(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  const data = new Uint32Array(rgba.buffer);
+  let useSqrt = opts.useSqrt !== false;
+  const hasAlpha = format === "rgba4444";
+  const bins = create_bin_list(data, format);
+  const bincount = bins.length;
+  const bincountMinusOne = bincount - 1;
+  const heap = new Uint32Array(bincount + 1);
+  var maxbins = 0;
+  for (var i = 0; i < bincount; ++i) {
+    const bin = bins[i];
+    if (bin != null) {
+      var d = 1 / bin.cnt;
+      if (hasAlpha)
+        bin.ac *= d;
+      bin.rc *= d;
+      bin.gc *= d;
+      bin.bc *= d;
+      bins[maxbins++] = bin;
+    }
+  }
+  if (sqr(maxColors) / maxbins < 0.022) {
+    useSqrt = false;
+  }
+  var i = 0;
+  for (; i < maxbins - 1; ++i) {
+    bins[i].fw = i + 1;
+    bins[i + 1].bk = i;
+    if (useSqrt)
+      bins[i].cnt = Math.sqrt(bins[i].cnt);
+  }
+  if (useSqrt)
+    bins[i].cnt = Math.sqrt(bins[i].cnt);
+  var h, l, l2;
+  for (i = 0; i < maxbins; ++i) {
+    find_nn(bins, i, false);
+    var err = bins[i].err;
+    for (l = ++heap[0]; l > 1; l = l2) {
+      l2 = l >> 1;
+      if (bins[h = heap[l2]].err <= err)
+        break;
+      heap[l] = h;
+    }
+    heap[l] = i;
+  }
+  var extbins = maxbins - maxColors;
+  for (i = 0; i < extbins; ) {
+    var tb;
+    for (; ; ) {
+      var b1 = heap[1];
+      tb = bins[b1];
+      if (tb.tm >= tb.mtm && bins[tb.nn].mtm <= tb.tm)
+        break;
+      if (tb.mtm == bincountMinusOne)
+        b1 = heap[1] = heap[heap[0]--];
+      else {
+        find_nn(bins, b1, false);
+        tb.tm = i;
+      }
+      var err = bins[b1].err;
+      for (l = 1; (l2 = l + l) <= heap[0]; l = l2) {
+        if (l2 < heap[0] && bins[heap[l2]].err > bins[heap[l2 + 1]].err)
+          l2++;
+        if (err <= bins[h = heap[l2]].err)
+          break;
+        heap[l] = h;
+      }
+      heap[l] = b1;
+    }
+    var nb = bins[tb.nn];
+    var n1 = tb.cnt;
+    var n2 = nb.cnt;
+    var d = 1 / (n1 + n2);
+    if (hasAlpha)
+      tb.ac = d * (n1 * tb.ac + n2 * nb.ac);
+    tb.rc = d * (n1 * tb.rc + n2 * nb.rc);
+    tb.gc = d * (n1 * tb.gc + n2 * nb.gc);
+    tb.bc = d * (n1 * tb.bc + n2 * nb.bc);
+    tb.cnt += nb.cnt;
+    tb.mtm = ++i;
+    bins[nb.bk].fw = nb.fw;
+    bins[nb.fw].bk = nb.bk;
+    nb.mtm = bincountMinusOne;
+  }
+  let palette = [];
+  var k = 0;
+  for (i = 0; ; ++k) {
+    let r = clamp(Math.round(bins[i].rc), 0, 255);
+    let g = clamp(Math.round(bins[i].gc), 0, 255);
+    let b = clamp(Math.round(bins[i].bc), 0, 255);
+    let a = 255;
+    if (hasAlpha) {
+      a = clamp(Math.round(bins[i].ac), 0, 255);
+      if (oneBitAlpha) {
+        const threshold = typeof oneBitAlpha === "number" ? oneBitAlpha : 127;
+        a = a <= threshold ? 0 : 255;
+      }
+      if (clearAlpha && a <= clearAlphaThreshold) {
+        r = g = b = clearAlphaColor;
+        a = 0;
+      }
+    }
+    const color = hasAlpha ? [r, g, b, a] : [r, g, b];
+    const exists = existsInPalette(palette, color);
+    if (!exists)
+      palette.push(color);
+    if ((i = bins[i].fw) == 0)
+      break;
+  }
+  return palette;
+}
+function existsInPalette(palette, color) {
+  for (let i = 0; i < palette.length; i++) {
+    const p = palette[i];
+    let matchesRGB = p[0] === color[0] && p[1] === color[1] && p[2] === color[2];
+    let matchesAlpha = p.length >= 4 && color.length >= 4 ? p[3] === color[3] : true;
+    if (matchesRGB && matchesAlpha)
+      return true;
+  }
+  return false;
+}
+
+// src/color.js
+function euclideanDistanceSquared(a, b) {
+  var sum = 0;
+  var n;
+  for (n = 0; n < a.length; n++) {
+    const dx = a[n] - b[n];
+    sum += dx * dx;
+  }
+  return sum;
+}
+
+// src/palettize.js
+function roundStep(byte, step) {
+  return step > 1 ? Math.round(byte / step) * step : byte;
+}
+function prequantize(rgba, {roundRGB = 5, roundAlpha = 10, oneBitAlpha = null} = {}) {
+  const data = new Uint32Array(rgba.buffer);
+  for (let i = 0; i < data.length; i++) {
+    const color = data[i];
+    let a = color >> 24 & 255;
+    let b = color >> 16 & 255;
+    let g = color >> 8 & 255;
+    let r = color & 255;
+    a = roundStep(a, roundAlpha);
+    if (oneBitAlpha) {
+      const threshold = typeof oneBitAlpha === "number" ? oneBitAlpha : 127;
+      a = a <= threshold ? 0 : 255;
+    }
+    r = roundStep(r, roundRGB);
+    g = roundStep(g, roundRGB);
+    b = roundStep(b, roundRGB);
+    data[i] = a << 24 | b << 16 | g << 8 | r << 0;
+  }
+}
+function applyPalette(rgba, palette, format = "rgb565") {
+  if (!rgba || !rgba.buffer) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (!(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (palette.length > 256) {
+    throw new Error("applyPalette() only works with 256 colors or less");
+  }
+  const data = new Uint32Array(rgba.buffer);
+  const length = data.length;
+  const bincount = format === "rgb444" ? 4096 : 65536;
+  const index = new Uint8Array(length);
+  const cache = new Array(bincount);
+  const hasAlpha = format === "rgba4444";
+  if (format === "rgba4444") {
+    for (let i = 0; i < length; i++) {
+      const color = data[i];
+      const a = color >> 24 & 255;
+      const b = color >> 16 & 255;
+      const g = color >> 8 & 255;
+      const r = color & 255;
+      const key = rgba8888_to_rgba4444(r, g, b, a);
+      const idx = key in cache ? cache[key] : cache[key] = nearestColorIndexRGBA(r, g, b, a, palette);
+      index[i] = idx;
+    }
+  } else {
+    const rgb888_to_key = format === "rgb444" ? rgb888_to_rgb444 : rgb888_to_rgb565;
+    for (let i = 0; i < length; i++) {
+      const color = data[i];
+      const b = color >> 16 & 255;
+      const g = color >> 8 & 255;
+      const r = color & 255;
+      const key = rgb888_to_key(r, g, b);
+      const idx = key in cache ? cache[key] : cache[key] = nearestColorIndexRGB(r, g, b, palette);
+      index[i] = idx;
+    }
+  }
+  return index;
+}
+function nearestColorIndexRGBA(r, g, b, a, palette) {
+  let k = 0;
+  let mindist = 1e100;
+  for (let i = 0; i < palette.length; i++) {
+    const px2 = palette[i];
+    const a2 = px2[3];
+    let curdist = sqr2(a2 - a);
+    if (curdist > mindist)
+      continue;
+    const r2 = px2[0];
+    curdist += sqr2(r2 - r);
+    if (curdist > mindist)
+      continue;
+    const g2 = px2[1];
+    curdist += sqr2(g2 - g);
+    if (curdist > mindist)
+      continue;
+    const b2 = px2[2];
+    curdist += sqr2(b2 - b);
+    if (curdist > mindist)
+      continue;
+    mindist = curdist;
+    k = i;
+  }
+  return k;
+}
+function nearestColorIndexRGB(r, g, b, palette) {
+  let k = 0;
+  let mindist = 1e100;
+  for (let i = 0; i < palette.length; i++) {
+    const px2 = palette[i];
+    const r2 = px2[0];
+    let curdist = sqr2(r2 - r);
+    if (curdist > mindist)
+      continue;
+    const g2 = px2[1];
+    curdist += sqr2(g2 - g);
+    if (curdist > mindist)
+      continue;
+    const b2 = px2[2];
+    curdist += sqr2(b2 - b);
+    if (curdist > mindist)
+      continue;
+    mindist = curdist;
+    k = i;
+  }
+  return k;
+}
+function snapColorsToPalette(palette, knownColors, threshold = 5) {
+  if (!palette.length || !knownColors.length)
+    return;
+  const paletteRGB = palette.map((p) => p.slice(0, 3));
+  const thresholdSq = threshold * threshold;
+  const dim = palette[0].length;
+  for (let i = 0; i < knownColors.length; i++) {
+    let color = knownColors[i];
+    if (color.length < dim) {
+      color = [color[0], color[1], color[2], 255];
+    } else if (color.length > dim) {
+      color = color.slice(0, 3);
+    } else {
+      color = color.slice();
+    }
+    const r = nearestColorIndexWithDistance(paletteRGB, color.slice(0, 3), euclideanDistanceSquared);
+    const idx = r[0];
+    const distanceSq = r[1];
+    if (distanceSq > 0 && distanceSq <= thresholdSq) {
+      palette[idx] = color;
+    }
+  }
+}
+function sqr2(a) {
+  return a * a;
+}
+function nearestColorIndex(colors, pixel, distanceFn = euclideanDistanceSquared) {
+  let minDist = Infinity;
+  let minDistIndex = -1;
+  for (let j = 0; j < colors.length; j++) {
+    const paletteColor = colors[j];
+    const dist = distanceFn(pixel, paletteColor);
+    if (dist < minDist) {
+      minDist = dist;
+      minDistIndex = j;
+    }
+  }
+  return minDistIndex;
+}
+function nearestColorIndexWithDistance(colors, pixel, distanceFn = euclideanDistanceSquared) {
+  let minDist = Infinity;
+  let minDistIndex = -1;
+  for (let j = 0; j < colors.length; j++) {
+    const paletteColor = colors[j];
+    const dist = distanceFn(pixel, paletteColor);
+    if (dist < minDist) {
+      minDist = dist;
+      minDistIndex = j;
+    }
+  }
+  return [minDistIndex, minDist];
+}
+function nearestColor(colors, pixel, distanceFn = euclideanDistanceSquared) {
+  return colors[nearestColorIndex(colors, pixel, distanceFn)];
+}
+
+// src/index.js
+function GIFEncoder(opt = {}) {
+  const {initialCapacity = 4096, auto = true} = opt;
+  const stream = createStream(initialCapacity);
+  const HSIZE = 5003;
+  const accum = new Uint8Array(256);
+  const htab = new Int32Array(HSIZE);
+  const codetab = new Int32Array(HSIZE);
+  let hasInit = false;
+  return {
+    reset() {
+      stream.reset();
+      hasInit = false;
+    },
+    finish() {
+      stream.writeByte(constants_default.trailer);
+    },
+    bytes() {
+      return stream.bytes();
+    },
+    bytesView() {
+      return stream.bytesView();
+    },
+    get buffer() {
+      return stream.buffer;
+    },
+    get stream() {
+      return stream;
+    },
+    writeHeader,
+    writeFrame(index, width, height, opts = {}) {
+      const {
+        transparent = false,
+        transparentIndex = 0,
+        delay = 0,
+        palette = null,
+        repeat = 0,
+        colorDepth = 8,
+        dispose = -1
+      } = opts;
+      let first = false;
+      if (auto) {
+        if (!hasInit) {
+          first = true;
+          writeHeader();
+          hasInit = true;
+        }
+      } else {
+        first = Boolean(opts.first);
+      }
+      width = Math.max(0, Math.floor(width));
+      height = Math.max(0, Math.floor(height));
+      if (first) {
+        if (!palette) {
+          throw new Error("First frame must include a { palette } option");
+        }
+        encodeLogicalScreenDescriptor(stream, opts.screenW || width, opts.screenH || height, palette, colorDepth);
+        encodeColorTable(stream, palette);
+        if (repeat >= 0) {
+          encodeNetscapeExt(stream, repeat);
+        }
+      }
+      const delayTime = Math.round(delay / 10);
+      encodeGraphicControlExt(stream, dispose, delayTime, transparent, transparentIndex);
+      const useLocalColorTable = Boolean(palette) && !first;
+      encodeImageDescriptor(stream, width, height, useLocalColorTable ? palette : null, opts.left, opts.top);
+      if (useLocalColorTable)
+        encodeColorTable(stream, palette);
+      encodePixels(stream, index, width, height, colorDepth, accum, htab, codetab);
+    }
+  };
+  function writeHeader() {
+    writeUTFBytes(stream, "GIF89a");
+  }
+}
+function encodeGraphicControlExt(stream, dispose, delay, transparent, transparentIndex) {
+  stream.writeByte(33);
+  stream.writeByte(249);
+  stream.writeByte(4);
+  if (transparentIndex < 0) {
+    transparentIndex = 0;
+    transparent = false;
+  }
+  var transp, disp;
+  if (!transparent) {
+    transp = 0;
+    disp = 0;
+  } else {
+    transp = 1;
+    disp = 2;
+  }
+  if (dispose >= 0) {
+    disp = dispose & 7;
+  }
+  disp <<= 2;
+  const userInput = 0;
+  stream.writeByte(0 | disp | userInput | transp);
+  writeUInt16(stream, delay);
+  stream.writeByte(transparentIndex || 0);
+  stream.writeByte(0);
+}
+function encodeLogicalScreenDescriptor(stream, width, height, palette, colorDepth = 8) {
+  const globalColorTableFlag = 1;
+  const sortFlag = 0;
+  const globalColorTableSize = colorTableSize(palette.length) - 1;
+  const fields = globalColorTableFlag << 7 | colorDepth - 1 << 4 | sortFlag << 3 | globalColorTableSize;
+  const backgroundColorIndex = 0;
+  const pixelAspectRatio = 0;
+  writeUInt16(stream, width);
+  writeUInt16(stream, height);
+  stream.writeBytes([fields, backgroundColorIndex, pixelAspectRatio]);
+}
+function encodeNetscapeExt(stream, repeat) {
+  stream.writeByte(33);
+  stream.writeByte(255);
+  stream.writeByte(11);
+  writeUTFBytes(stream, "NETSCAPE2.0");
+  stream.writeByte(3);
+  stream.writeByte(1);
+  writeUInt16(stream, repeat);
+  stream.writeByte(0);
+}
+function encodeColorTable(stream, palette) {
+  const colorTableLength = 1 << colorTableSize(palette.length);
+  for (let i = 0; i < colorTableLength; i++) {
+    let color = [0, 0, 0];
+    if (i < palette.length) {
+      color = palette[i];
+    }
+    stream.writeByte(color[0]);
+    stream.writeByte(color[1]);
+    stream.writeByte(color[2]);
+  }
+}
+function encodeImageDescriptor(stream, width, height, localPalette, left=0, top=0) {
+  stream.writeByte(44);
+  writeUInt16(stream, left);
+  writeUInt16(stream, top);
+  writeUInt16(stream, width);
+  writeUInt16(stream, height);
+  if (localPalette) {
+    const interlace = 0;
+    const sorted = 0;
+    const palSize = colorTableSize(localPalette.length) - 1;
+    stream.writeByte(128 | interlace | sorted | 0 | palSize);
+  } else {
+    stream.writeByte(0);
+  }
+}
+function encodePixels(stream, index, width, height, colorDepth = 8, accum, htab, codetab) {
+  lzwEncode_default(width, height, index, colorDepth, stream, accum, htab, codetab);
+}
+function writeUInt16(stream, short) {
+  stream.writeByte(short & 255);
+  stream.writeByte(short >> 8 & 255);
+}
+function writeUTFBytes(stream, text) {
+  for (var i = 0; i < text.length; i++) {
+    stream.writeByte(text.charCodeAt(i));
+  }
+}
+function colorTableSize(length) {
+  return Math.max(Math.ceil(Math.log2(length)), 1);
+}
+var src_default = GIFEncoder;
+
+ globalThis.GifEnc=module.exports; })();
+</script><script src="playback.js"></script><script src="motion-gif.js"></script><script src="engine.js"></script><script>(() => {
+  const presets={clear:[2,0.09,1,0],white:[3,0.52,0.7,0],black:[3,0.51,0.7,1],frost:[15,0.22,0.55,0]};
+  const loadImage=url=>new Promise((resolve,reject)=>{
+    const image=new Image(); image.onload=()=>resolve(image); image.onerror=()=>reject(Error('无法读取底图。')); image.src=url;
+  });
+  function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+  function clipped(n,min,max){return Math.max(min,Math.min(max,n));}
+  function boxBlur(src,w,h,r){
+    if(!r) return src;
+    const tmp=new Uint8ClampedArray(src.length), dst=new Uint8ClampedArray(src.length);
+    const d=r*2+1;
+    for(let y=0;y<h;y++) for(let ch=0;ch<3;ch++){
+      let s=0;for(let k=-r;k<=r;k++) s+=src[(y*w+clipped(k,0,w-1))*4+ch];
+      for(let x=0;x<w;x++){tmp[(y*w+x)*4+ch]=s/d;s+=src[(y*w+clipped(x+r+1,0,w-1))*4+ch]-src[(y*w+clipped(x-r,0,w-1))*4+ch];}
+    }
+    for(let x=0;x<w;x++) for(let ch=0;ch<3;ch++){
+      let s=0;for(let k=-r;k<=r;k++) s+=tmp[(clipped(k,0,h-1)*w+x)*4+ch];
+      for(let y=0;y<h;y++){dst[(y*w+x)*4+ch]=s/d;s+=tmp[(clipped(y+r+1,0,h-1)*w+x)*4+ch]-tmp[(clipped(y-r,0,h-1)*w+x)*4+ch];}
+    }
+    return dst;
+  }
+  function cpu(image,s,preset){
+    const [blur,tint,disp,dark]=presets[preset]||presets.clear;
+    const zoom=Math.min(2,1700/Math.max(s.slideWidth,s.slideHeight));
+    const iw=Math.max(1,Math.round(s.slideWidth*zoom)),ih=Math.max(1,Math.round(s.slideHeight*zoom));
+    const w=Math.max(1,Math.round(s.width*iw/s.slideWidth)),h=Math.max(1,Math.round(s.height*ih/s.slideHeight));
+    const b=canvas(iw,ih),ctx=b.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0,iw,ih);
+    const data=boxBlur(ctx.getImageData(0,0,iw,ih).data,iw,ih,Math.max(1,Math.round(blur*zoom)));
+    const c=canvas(w,h), cc=c.getContext('2d'), out=cc.createImageData(w,h);
+    const rx=w/2,ry=h/2,x0=s.left*iw/s.slideWidth,y0=s.top*ih/s.slideHeight;
+    const cX=x0+rx,cY=y0+ry,theta=s.rotation*Math.PI/180,cs=Math.cos(theta),sn=Math.sin(theta);
+    const g=s.shapeMode==='circle',bezel=Math.max(2,Math.min(rx,ry)*0.34),shift=bezel*0.43*disp*(Number(document.getElementById("strength").value)/0.75);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dx=x+0.5-rx,dy=y+0.5-ry; const u=dx/rx,v=dy/ry;
+      const dist=g?(1-Math.hypot(u,v))*Math.min(rx,ry):Math.min(rx-Math.abs(dx),ry-Math.abs(dy));
+      const edge=clipped(1-dist/bezel,0,1);
+      const qx=dx-u*edge*edge*shift,qy=dy-v*edge*edge*shift;
+      const sx=clipped(Math.round(cX+cs*qx-sn*qy),0,iw-1),sy=clipped(Math.round(cY+sn*qx+cs*qy),0,ih-1);
+      const s0=(sy*iw+sx)*4,o=(y*w+x)*4;
+      const light=Math.pow(edge,10)*(19+28*clipped((-u-v)*0.5,0,1));
+      for(let k=0;k<3;k++)out.data[o+k]=data[s0+k]*(1-tint)+(dark?8+k*4:255)*tint+light;
+      out.data[o+3]=255;
+    }
+    cc.putImageData(out,0,0); return c.toDataURL('image/png');
+  }
+  async function render(dataUrl,shape,preset,{forceCPU=false}={}){
+    for(const name of ['left','top','width','height','slideWidth','slideHeight','rotation'])
+      if(!Number.isFinite(shape[name])) throw Error('图形坐标不可用。');
+    if(shape.width<=0||shape.height<=0||shape.slideWidth<=0||shape.slideHeight<=0||
+        Math.max(shape.width/shape.slideWidth,shape.height/shape.slideHeight)>2)
+      throw Error('图形尺寸超出支持范围。');
+    const image=await loadImage(dataUrl);
+    if(Math.abs((image.width/image.height)/(shape.slideWidth/shape.slideHeight)-1)>0.025)
+      throw Error('底图比例与幻灯片不一致，请导出整页图片，不要使用裁剪截图。');
+    if(!forceCPU&&navigator.gpu&&window.LiquidUpstreamEngine){
+      try{return {url:await LiquidUpstreamEngine.render(dataUrl,shape,preset),engine:'LiquidSlide · WebGPU'};}
+      catch(error){console.info('LiquidSlide WebGPU fallback',String(error));}
+    }
+    return {url:cpu(image,shape,preset),engine:'Canvas 2D 兼容模式'};
+  }
+  window.GlassPort={render,soften:boxBlur};
+})();
+</script><script>(() => {
+  const app=()=>globalThis.Application || globalThis.wps?.WppApplication?.() || null;
+  function select(){
+    const a=app();
+    if(!a)throw Error('没有检测到 WPS 演示加载项接口。');
+    const win=a.ActiveWindow, selection=win?.Selection;
+    const range=selection?.ShapeRange;
+    if(!range||Number(range.Count)!==1)throw Error('请在普通编辑视图里选中一个图形。');
+    const shape=range.Item(1), slide=win.View.Slide, pres=a.ActivePresentation;
+    if(shape.Id==null||slide.SlideID==null)throw Error('WPS 没有返回图形或页面 ID。');
+    const setup=pres.PageSetup, type=Number(shape.AutoShapeType);
+    if(Number(shape.Type)!==1||![1,5,9].includes(type))
+      throw Error('请选普通的矩形、圆角矩形或椭圆。组合、占位符、图片均不在此版本范围。');
+    const params={id:String(shape.Id),slideId:String(slide.SlideID),left:Number(shape.Left),top:Number(shape.Top),
+      width:Number(shape.Width),height:Number(shape.Height),rotation:Number(shape.Rotation||0),adjustment:type===5?1/6:0,
+      slideWidth:Number(setup.SlideWidth),slideHeight:Number(setup.SlideHeight),shapeMode:type===9?'circle':'roundedRectangle',kind:type===9?'ellipse':type===5?'roundRect':'rect'};
+    if([true,-1,1].includes(shape.HorizontalFlip)||[true,-1,1].includes(shape.VerticalFlip)) throw Error('暂不支持翻转后的图形。');
+    if(!Number.isFinite(params.slideWidth)||!Number.isFinite(params.slideHeight)||params.slideWidth<=0||params.slideHeight<=0)
+      throw Error('WPS 没有返回幻灯片尺寸。');
+    return {a,slide,shape,params,name:String(shape.Name||'选中图形'),page:Number(slide.SlideIndex||0),fs:a.FileSystem,tag:[pres.FullName,...Object.values(params)].join('|')};
+  }
+  function temp(a,label){
+    const dir=String(a.Env.GetTempPath()||'');
+    if(!dir.startsWith('/')&&!/^[A-Z]:[\\/]/i.test(dir))throw Error('WPS 没有返回可用的临时目录。');
+    return dir.replace(/[\\/]+$/,'')+(dir.includes('\\')?'\\':'/')+'LiquidSlide-'+label+'-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.png';
+  }
+  function remove(fs,path){try{fs.Remove?.(path);}catch{}}
+  function capture(){
+    const selected=select(),{a,slide,shape,params,fs}=selected;
+    const rank=Number(shape.ZOrderPosition), shapes=slide.Shapes, targetCount=Number(shapes.Count);
+    if(!Number.isInteger(rank)||rank<1||rank>targetCount||typeof slide.Export!=='function')
+      throw Error('此 WPS 版本无法按层获取底图，请使用 PPTX 本地工具。');
+    const snap=[];
+    const hidden=value=>value===0||value===false;
+    for(let i=1;i<=targetCount;i++){
+      const layer=shapes.Item(i);
+      if(!isFocusLayer(layer) && i<rank && !globalThis.LiquidPlayback?.isManaged?.(layer,params.id))continue;
+      const v=layer.Visible;
+      if(![0,-1,false,true].includes(v))throw Error('有图层未提供可读的可见性，已停止预览。');
+      snap.push([layer,v]);
+    }
+    if(!snap.some(([layer])=>String(layer.Id)===params.id))throw Error('当前选中图形不在这页的顶层图形列表中。');
+    const path=temp(a,'backdrop'), scale=1700/Math.max(params.slideWidth,params.slideHeight);
+    try{
+      try{
+        for(const [layer,v] of snap) if(!hidden(v)){
+          layer.Visible=0;
+          if(!hidden(layer.Visible))throw Error('WPS 未能隐藏部分图层，已停止预览。');
+        }
+        slide.Export(path,'PNG',Math.max(1,Math.round(params.slideWidth*scale)),Math.max(1,Math.round(params.slideHeight*scale)));
+      }finally{
+        let restoreFailed=false;
+        for(const [layer,v] of snap) try{if(layer.Visible!==v)layer.Visible=v;}catch{restoreFailed=true;}
+        if(restoreFailed)throw Error('有图层未成功恢复可见性，请撤销操作或关闭这份副本。');
+        // Some hosts clear the current selection while hiding it temporarily.
+        let selectedId;
+        try{selectedId=a.ActiveWindow.Selection.ShapeRange.Item(1).Id;}catch{}
+        if(String(selectedId)!==params.id){try{shape.Select?.();}catch{}}
+
+      }
+
+      let raw=fs.readAsBinaryString(path), b64='';
+      if(typeof raw==='string' && raw.startsWith('\x89PNG')) b64=btoa(raw);
+      else if(typeof raw==='string' && raw.startsWith('iVBOR')) b64=raw;
+      else if(typeof raw==='string' && raw.startsWith('data:image/')) b64=raw.split(',')[1];
+      else if(typeof raw==='string' && raw.startsWith('\xff\xd8')) b64=btoa(raw);
+      else if(raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)){
+        const bytes=new Uint8Array(raw);let s='';
+        for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        b64=btoa(s);
+      }
+      if(!b64) {
+        try{b64=fs.readAsBase64(path)}catch{}
+        if(!b64)try{
+          let x=new XMLHttpRequest();x.open('GET','file://'+path,false);x.overrideMimeType('text/plain; charset=x-user-defined');x.send();
+          let s=x.responseText.replace(/[\s\S]/g,k=>String.fromCharCode(k.charCodeAt(0)&255));if(s.slice(1,4)==='PNG')b64=btoa(s);
+        }catch{}
+        if(!b64)throw Error('图像读取 '+typeof raw+' '+String(raw?.length)+' '+String(raw).slice(0,8).split('').map(x=>x.charCodeAt(0)).join('.')+' '+path);
+      }
+      return {url:'data:image/png;base64,'+b64,params,tag:selected.tag,name:selected.name,page:selected.page};
+    }finally{remove(fs,path);}
+  }
+  function apply(tag,dataUrl){
+    const {a,shape,fs,tag:current}=select();
+    if(tag!==current)throw Error('选区或坐标已变，请重新预览。');
+    if(!dataUrl.startsWith('data:image/png;base64,'))throw Error('无法识别生成的 PNG。');
+    const path=temp(a,'fill');
+    try{
+      const b=dataUrl.split(',')[1];
+      fs.writeAsBinaryString(path,atob(b));
+
+
+      const fill=shape.Fill;
+      fill.UserPicture(path);
+      if(+shape.Fill.Type===6)shape.Fill.Visible=-1;
+    }finally{remove(fs,path);}
+  }
+  function onLoad(ribbon){globalThis.LiquidWpsRibbon=ribbon;return true;}
+  function showPane(){
+    const a=app();
+    if(!a)return;
+    if(!globalThis.LiquidSidePane)globalThis.LiquidSidePane=a.CreateTaskPane(new URL('panel.html',location.href).href);
+    globalThis.LiquidSidePane.Visible=true;
+  }
+  Object.assign(globalThis,{LiquidWps:{capture,apply,selection:select,available:()=>{try{return Boolean(app());}catch{return false;}}},
+    LiquidWpsOnLoad:onLoad,LiquidWpsShowPane:showPane});
+})();
+</script><script src="host.js"></script><script src="panel.js"></script>
+<script>
+function isFocusLayer(s){return s.Name==='LiquidSlide · 聚焦蒙层'&&s.AlternativeText==='LS.focus.v3'}
+;(()=>{
+const $=id=>document.getElementById(id),out=$('feedback'),say=t=>out.textContent=t,W=LiquidWps
+const defaults={zoom:[100,300,100,'放大倍率'],dim:[0,90,0,'背景压暗'],ior:[100,220,150,'折射率 ×100'],thick:[0,90,44,'玻璃厚度'],fresnel:[0,100,50,'菲涅尔'],blur:[0,36,0,'模糊程度'],opacity:[0,90,1,'颜色浓度'],shadow:[0,95,22,'阴影强度'],width:[1,70,30,'弧面宽度'],angle:[0,360,225,'边光角度'],light:[0,160,80,'边光强度'],bend:[0,100,60,'边光折射'],disp:[0,100,36,'色散强度']}
+for(const [id,[min,max,value,label]] of Object.entries(defaults)){
+ const box=document.createElement('label');box.className='dial'
+ box.innerHTML='<span>'+label+'</span><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" value="'+value+'"><b></b>'
+ $(['zoom','dim'].includes(id)?'quick':'tune').append(box)
+ $(id).oninput=()=>{const e=$(id);e.style.setProperty('--fill',(e.value-min)*100/(max-min)+'%');e.nextSibling.textContent=e.value+(id==='angle'?'°':['blur','thick','width'].includes(id)?' px':'%')};$(id).oninput()
+}
+let mode='liquid'
+const keys=[...Object.keys(defaults),'tint','rim','strength']
+function settings(){const p={mode,edge:$('edge').selectedIndex,grad:$('grad').selectedIndex,profile:$('profile').selectedIndex};for(const id of keys)p[id]=id==='tint'||id==='rim'?$(id).value:+$(id).value;return p}
+function set(p){
+ for(const id of keys)if(id in p){$(id).value=p[id];$(id).dispatchEvent(new Event('input'))}
+ for(const id of ['grad','edge','profile'])if(id in p)$(id).selectedIndex=p[id]
+ if(p.mode)mode=p.mode
+ for(const id of ['liquid','magnify','fade'])$(id).classList.toggle('active',mode===id)
+}
+const base=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,v[2]]))
+function choose(id){set({...base,mode:id,grad:4,edge:0,profile:0,tint:'#ffffff',rim:'#ffffff',strength:.75,...(id==='magnify'?{zoom:155,blur:0,opacity:0,dim:36,shadow:42,disp:22,width:22,thick:32}:id==='fade'?{grad:0,blur:24,opacity:46,shadow:28,light:45,strength:.2}:{})});document.querySelector('[name=preset][value=clear]').checked=true}
+for(const id of ['liquid','magnify','fade'])$(id).onclick=()=>choose(id)
+$('crystal').onclick=()=>{choose('liquid');set({profile:1,width:62,thick:81,zoom:122,disp:42,light:110,opacity:0})}
+$('prism').onclick=()=>{choose('liquid');set({width:36,thick:54,disp:85,ior:160,strength:1,light:93})}
+choose('liquid');$('reset').addEventListener('click',()=>{choose('liquid');say('已重置参数')})
+for(const r of document.querySelectorAll('[name=preset]'))r.addEventListener('change',()=>{const [blur,opacity,tint]=({clear:[0,1,'#ffffff'],white:[4,57,'#ffffff'],black:[4,57,'#061022'],frost:[20,16,'#ffffff']})[r.value];set({blur,opacity,tint})})
+let presets=[]
+try{presets=JSON.parse(localStorage.getItem('ls.presets.v3')||'[]')}catch{}
+function list(){$('saved').length=1;presets.forEach((p,i)=>$('saved').add(new Option(p.name,String(i))))}
+list();$('remember').onclick=()=>{let name=$('custom').value.trim()||'玻璃 '+(presets.length+1);presets=presets.filter(p=>p.name!==name);presets.push({name,p:settings()});list();try{localStorage.setItem('ls.presets.v3',JSON.stringify(presets));say('已保存 '+name)}catch{say('当前会话可用')}};$('saved').onchange=()=>{if($('saved').value!==''){let v=presets[+$('saved').value];set(v.p);say('已载入 '+v.name)}}
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
+function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+async function prepare(c,p){
+ const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(Error('底图读取失败'));img.src=c.url})
+ const w=img.width,h=img.height,z=w/c.params.slideWidth
+ const ctx=canvas(w,h).getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0)
+ const raw=ctx.getImageData(0,0,w,h).data,soft=p.blur?GlassPort.soften(raw,w,h,Math.round(p.blur*z)):raw
+ const tint=rgb(p.tint),rim=rgb(p.rim),lx=Math.cos(p.angle*Math.PI/180),ly=Math.sin(p.angle*Math.PI/180)
+ return (s,scale,mask=false)=>{
+ const tile=canvas(s.width*scale,s.height*scale),g=tile.getContext('2d'),W=tile.width,H=tile.height
+ if(W*H>6000000)throw Error('镜片尺寸过大')
+ const buf=g.createImageData(W,H),o=buf.data,rx=W/2,ry=H/2,m=Math.min(rx,ry),R=s.kind==='roundRect'?m/3:0
+ const band=Math.min(m*.96,p.width*scale),cos=Math.cos(s.rotation*Math.PI/180),sin=Math.sin(s.rotation*Math.PI/180)
+ const cx=(s.left+s.width/2)*z,cy=(s.top+s.height/2)*z
+ const depth=p.thick*scale*Math.min(1,band/(p.width*scale)),ref=p.ior/100
+ const table=new Float32Array(1025*5)
+ // Sample the curved face in a local frame. Each spectral band follows its own transmitted ray.
+ for(let n=0;n<=1024;n++){
+  const b=Math.min(.9997,1-n/1024),power=p.profile===1?2:4
+  const height=(1-b**power)**(1/power)
+  const slope=depth/band*(b/height)**(power-1)
+  const theta=Math.atan(slope),cosI=Math.cos(theta)
+  for(let ch=0;ch<3;ch++){
+   const index=Math.max(1,ref+(ch-1)*p.disp*.0022)
+   const thetaT=Math.asin(Math.sin(theta)/index)
+   const bend=Math.tan(theta-thetaT)*depth*height*p.strength*1.6*(.25+.0125*p.bend)
+   table[5*n+ch]=Math.min(bend,Math.max(0,m-n*band/1024)*.92)
+  }
+  const r0=((ref-1)/(ref+1))**2
+  table[n*5+3]=r0+(1-r0)*(1-cosI)**5
+  table[n*5+4]=Math.sin(theta)
+ }
+ const factor=z/scale,mag=100/p.zoom
+ const px=cos*factor,py=sin*factor,white=p.light*.01
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
+  const dx=x+.5-rx,dy=y+.5-ry,u=dx/rx,v=dy/ry
+  let d,nx,ny
+  if(s.kind==='ellipse'){
+   const l=Math.sqrt(u*u+v*v)||.00001
+   nx=u/rx;ny=v/ry;const norm=Math.sqrt(nx*nx+ny*ny)||1;nx/=norm;ny/=norm;d=(1-l)*l/norm
+   if(l<.0001)d=m
+  }else{
+   const radius=Math.max(R,Math.min(m*.18,band*.42)),a=Math.abs(dx)-rx+radius,b=Math.abs(dy)-ry+radius
+   const q=Math.sqrt(Math.max(a,0)**2+Math.max(b,0)**2)
+   d=radius-q-Math.min(0,Math.max(a,b))
+   if(R===0)d=Math.min(rx-Math.abs(dx),ry-Math.abs(dy))
+   if(q>0){nx=Math.sign(dx)*Math.max(0,a)/q;ny=Math.sign(dy)*Math.max(0,b)/q}
+   else{const ratio=clamp(.5+(a-b)/Math.max(1,band*.7)),norm=Math.sqrt(ratio*ratio+(1-ratio)**2);nx=Math.sign(dx)*ratio/norm;ny=Math.sign(dy)*(1-ratio)/norm}
+  }
+  if(mask&&d<0)continue
+  const j=5*Math.round(1024*clamp(d/band)),N=table[j+4]
+  const beam=nx*lx+ny*ly,dir=p.edge===1?1:(.035+.965*Math.abs(beam)**3*(beam>0?1:.63))
+  const dist=Math.max(0,d)/scale
+  const rimLine=Math.exp(-((dist-.65)**2)/.48)
+  const glint=Math.exp(-dist/5.4)*(.5+.5*N)
+  const shine=p.edge===2?0:clamp(white*(dir*(rimLine*.96+glint*.61)+table[j+3]*p.fresnel*.011+rimLine*.12))
+  const contact=1-p.shadow*.005*N*N-.08*Math.exp(-((dist-2.5)**2)/3)
+  const t=clamp(p.grad===0?y/H:p.grad===1?1-y/H:p.grad===2?x/W:p.grad===3?1-x/W:1)
+  const fade=t*t*(3-2*t),mix=p.opacity*.01*fade
+  const bx=cx+(dx*px-dy*py)*mag-.5,by=cy+(dy*px+dx*py)*mag-.5
+  const vx=nx*px-ny*py,vy=nx*py+ny*px
+  for(let k=0;k<3;k++){
+   const shift=table[j+k],X=clamp(bx-vx*shift,0,w-1.001),Y=clamp(by-vy*shift,0,h-1.001)
+   const ix=X|0,iy=Y|0,fx=X-ix,fy=Y-iy,a=(iy*w+ix)*4+k,b=a+w*4
+   let value=((1-fx)*soft[a]+fx*soft[a+4])*(1-fy)+((1-fx)*soft[b]+fx*soft[b+4])*fy
+   if(fade<1)value=value*fade+(1-fade)*raw[a]
+   value=(value*(1-mix)+tint[k]*mix)*contact
+   o[i+k]=value+(rim[k]-value)*shine
+  }
+  o[i+3]=255
+ }
+ g.putImageData(buf,0,0);return tile
+ }
+}
+const app=()=>window.Application||wps.WppApplication()
+function layers(sl){const a=sl.Shapes;return Array.from({length:a.Count},(_,i)=>a.Item(i+1))}
+function focus(sl,targets,amount){
+ const old=layers(sl).find(isFocusLayer)
+ if(!amount){if(old)old.Delete();return}
+ const setup=app().ActivePresentation.PageSetup
+ let panel=old||sl.Shapes.AddShape(1,0,0,setup.SlideWidth,setup.SlideHeight)
+ try{
+ panel.Name='LiquidSlide · 聚焦蒙层';panel.AlternativeText='LS.focus.v3'
+ panel.Fill.Solid();panel.Fill.ForeColor.RGB=0;panel.Fill.Transparency=1-amount/100;panel.Line.Visible=0
+ const bottom=()=>Math.min(...targets.map(s=>+s.ZOrderPosition))
+ for(let i=sl.Shapes.Count;panel.ZOrderPosition>bottom()&&i>0;i--)panel.ZOrder(3)
+ if(panel.ZOrderPosition>=bottom())throw Error('无法定位遮罩')
+ }catch(e){if(!old)panel.Delete();throw e}
+}
+function busy(id,fn){$(id).onclick=async()=>{
+ if(window.lsWorking)return
+ window.lsWorking=true;const main=document.querySelector('main');main.style.pointerEvents='none'
+ try{await fn()}catch(e){say(e.message||String(e));$('route').textContent=out.textContent}
+ finally{main.style.pointerEvents='';window.lsWorking=false}
+}}
+busy('undim',async()=>{focus(app().ActiveWindow.View.Slide,[],0);set({dim:0});say('已取消背景压暗')})
+busy('direct',async()=>{
+ const range=app().ActiveWindow.Selection.ShapeRange
+ if(!range?.Count)throw Error('请先选择形状')
+ const shapes=Array.from({length:range.Count},(_,i)=>range.Item(i+1)).sort((a,b)=>a.ZOrderPosition-b.ZOrderPosition)
+ if(shapes.some(s=>+s.Type!==1||![1,5,9].includes(+s.AutoShapeType)||isFocusLayer(s)))throw Error('请选择独立矩形、圆角矩形或椭圆')
+ const p=settings(),sl=app().ActiveWindow.View.Slide
+ let count=0,warning='',shared
+ const boxes=shapes.map(s=>[s.Left,s.Top,s.Left+s.Width,s.Top+s.Height])
+ const reuse=shapes.length>1&&shapes.every((s,i)=>!s.Rotation&&s.ZOrderPosition===shapes[0].ZOrderPosition+i)&&boxes.every(([x,y,r,b],i)=>boxes.slice(i+1).every(([X,Y,R,B])=>r<X||R<x||b<Y||B<y))
+ for(const sh of shapes){
+ say('正在渲染 '+(count+1)+' / '+shapes.length)
+ if(shapes.length>1)sh.Select()
+ const c=shared?W.selection():W.capture()
+ if(+c.params.id!==+sh.Id)throw Error('选区发生变化')
+ const draw=shared||await prepare(c,p);if(reuse)shared=draw;const tile=draw(c.params,Math.min(2,2400/Math.max(c.params.width,c.params.height)))
+ W.apply(c.tag,tile.toDataURL())
+ const s=W.selection()
+ if(+s.shape.Fill.Type!==6)throw Error('图片填充失败，请重新选择')
+ for(const l of layers(sl))if(LiquidPlayback.isManaged(l,c.params.id))l.Delete()
+ try{const v=s.shape.Shadow;v.Visible=p.shadow?-1:0;if(p.shadow){v.Transparency=1-p.shadow/100;v.OffsetX=0;v.OffsetY=4;v.Blur=14}}catch{warning=' · 阴影部分属性不可用'}
+ count++
+ }
+ focus(sl,shapes,p.dim)
+ try{shapes.forEach((s,i)=>s.Select(i?0:-1))}catch{}
+ say('已应用 · '+(count===1?shapes[0].Name:count+' 个形状')+' · '+p.zoom+'%'+warning)
+})
+let start,end
+const route=t=>{$('route').textContent=t;say(t)}
+function point(){const s=W.selection(),p=s.params;if(s.shape.HasTextFrame&&s.shape.TextFrame.HasText)throw Error('移动镜片请使用无文字形状')
+ if(p.rotation)throw Error('移动镜片请先取消旋转')
+ return {p,key:[app().ActivePresentation.FullName,p.slideId,p.id].join('|')}}
+busy('from',async()=>{start=point();end=null;route('起点已记录 · 移动该形状后设置终点')})
+busy('to',async()=>{const b=point();if(!start||start.key!==b.key)throw Error('请为同一个形状先设置起点');end=b;route('终点已记录 · 点击生成动画')})
+const motionId=s=>'LS.travel.v3.'+s.Id
+busy('make',async()=>{
+ if(!start||!end||point().key!==start.key||JSON.stringify(point().p)!==JSON.stringify(end.p))throw Error('请先记录当前形状的起点和终点')
+ const c=W.capture(),p=settings(),draw=await prepare(c,p),A=start.p,B=end.p
+ const left=Math.min(A.left,B.left),top=Math.min(A.top,B.top),w=Math.max(A.left+A.width,B.left+B.width)-left,h=Math.max(A.top+A.height,B.top+B.height)-top
+ const ping=$('returnTrip').checked,seconds=+$('duration').value
+ const duration=seconds*(ping?2:1),frames=1+Math.round(duration*30)
+ const scale=Math.min(2.5,2000/w,1350/h,Math.sqrt(23500000/frames/(Math.max(A.width,B.width)*Math.max(A.height,B.height))))
+ const screenW=Math.ceil(w*scale),screenH=Math.ceil(h*scale)
+ const gif=GifEnc.GIFEncoder()
+ for(let frame=0;frame<frames;frame++){
+  const time=frame/(frames-1),t=ping?1-Math.abs(2*time-1):time
+  const u=t*t*(3-2*t),s={...A}
+  for(const key of ['left','top','width','height'])s[key]=A[key]+(B[key]-A[key])*u
+  const tile=draw(s,scale,true),tw=tile.width,th=tile.height
+  const rgba=tile.getContext('2d').getImageData(0,0,tw,th).data
+  const sample=new Uint8Array(Math.min(32000,tw*th)*4)
+  let n=0
+  for(let i=0;i<tw*th&&n<sample.length;i+=Math.max(1,Math.floor(tw*th/31000))){
+   const j=4*i;if(!rgba[j+3])continue
+   sample[n++]=rgba[j];sample[n++]=rgba[j+1];sample[n++]=rgba[j+2];sample[n++]=255
+  }
+  const palette=GifEnc.quantize(sample.subarray(0,n),255,{format:'rgb565'})
+  const pixels=GifEnc.applyPalette(rgba,palette,'rgb565')
+  for(let i=0;i<pixels.length;i++)pixels[i]=rgba[i*4+3]?pixels[i]+1:0
+  const last=frame===frames-1
+  gif.writeFrame(pixels,tw,th,{palette:[[0,0,0],...palette],repeat:-1,dispose:last?1:2,transparent:true,transparentIndex:0,
+   delay:last?600000:10*(Math.round((frame+1)*100/30)-Math.round(frame*100/30)),
+   screenW,screenH,left:clamp(Math.round((s.left-left)*scale),0,screenW-tw),top:clamp(Math.round((s.top-top)*scale),0,screenH-th)})
+  if(frame%3===0||last){route('渲染 '+(frame+1)+' / '+frames+' 帧');await new Promise(r=>setTimeout(r,0))}
+ }
+ gif.finish()
+ const moving=gif.bytes()
+ const hold=Uint8Array.of(33,249,4,5,96,234,0,0,44,0,0,0,0,1,0,1,0,0,2,2,68,1,0)
+ const data=new Uint8Array(moving.length+hold.length*11)
+ data.set(moving.subarray(0,-1))
+ for(let i=0;i<11;i++)data.set(hold,moving.length-1+hold.length*i)
+ data[data.length-1]=59
+ LiquidPlayback.gifBytes(data)
+ const {shape,slide,a,fs,tag}=W.selection()
+ if(tag!==c.tag)throw Error('选区已变化，请重新生成')
+ let path=a.Env.GetTempPath().replace(/\/+$/,'')+'/LS-travel-'+Date.now()+'.gif',str=''
+ for(let i=0;i<data.length;i+=8192)str+=String.fromCharCode(...data.subarray(i,i+8192))
+ let pic
+ try{
+ fs.writeAsBinaryString(path,str)
+ pic=slide.Shapes.AddPicture(path,0,-1,left,top,w,h)
+ if(!pic)throw Error('WPS 插入失败')
+ pic.Name='移动镜片 '+shape.Id;pic.AlternativeText=motionId(shape)
+ if(pic.AlternativeText!==motionId(shape))throw Error('无法标记动画')
+ focus(slide,[pic],p.dim)
+ shape.Visible=0
+ if(shape.Visible)throw Error('原镜片无法隐藏')
+ pic.Select()
+ }catch(e){shape.Visible=-1;if(pic)pic.Delete();throw e}finally{try{fs.Remove(path)}catch{}}
+ route('已生成'+(ping?'往返':'单程')+'镜片 · 放映当前页查看')
+})
+busy('undoPath',async()=>{
+ const a=app(),sl=a.ActiveWindow.View.Slide,pic=a.ActiveWindow.Selection.ShapeRange.Item(1)
+ const sh=layers(sl).find(s=>motionId(s)===pic.AlternativeText)
+ if(!sh)throw Error('请单选本插件生成的移动镜片')
+ sh.Visible=-1;pic.Delete();sh.Select();route('已还原终点形状')
+})
+})()
+
+</script></body></html>

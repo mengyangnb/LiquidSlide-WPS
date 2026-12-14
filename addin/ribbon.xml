@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="LiquidWpsOnLoad">
+  <ribbon><tabs><tab id="liquidSlideTab" label="LiquidSlide"><group id="liquidSlideGroup" label="玻璃效果">
+    <button id="liquidSlideOpen" label="打开动态玻璃" onAction="LiquidWpsShowPane"/>
+  </group></tab></tabs></ribbon>
+</customUI>

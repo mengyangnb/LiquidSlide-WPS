@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiquidSlide · WPS 演示</title><link rel="stylesheet" href="ui.css"></head>
+<body>
+<main>
+<h1>LiquidSlide <small>for WPS 演示</small></h1>
+<p class="muted">用底图生成折射玻璃纹理，填回原图形。PPTX 文字继续可编辑，文件不会上传。</p>
+<section id="wpsPanel" hidden>
+<h2>WPS 面板</h2><p>先在普通编辑视图选中一个矩形、圆角矩形或椭圆，再预览。建议先保存演示文稿副本。</p>
+<button id="wpsPreview">预览选中图形</button> <button id="wpsApply" disabled>填入原图形</button>
+</section>
+<section id="filePanel">
+<h2>PPTX 本地工具</h2>
+<p><button id="demo">打开自带示例</button></p>
+<label>1. 选 PPTX <input id="pptx" type="file" accept=".pptx"></label>
+<div class="row"><label>2. 选幻灯片 <select id="slide" disabled></select></label><label>选图形 <select id="shape" disabled></select></label></div>
+<label>3. 选底图 <input id="backdrop" type="file" accept="image/png,image/jpeg"></label>
+<p class="muted">底图应为同页、同尺寸、去掉目标图形后导出的 PNG/JPEG。用副本导出，切勿删除原稿图形。若已知底层就是整页背景图，也可尝试读取内嵌底图。</p>
+<p><button id="embedded" disabled>读取内嵌底图</button></p>
+<p><button id="animate" disabled>预览动态</button> <button id="saveMotion" disabled>下载动态 PPTX</button></p>
+<details><summary>静态兼容模式</summary><p><button id="preview" disabled>静态预览</button> <button id="save" disabled>下载静态 PPTX</button></p></details>
+<p class="muted">动态版在放映时播放循环 GIF。图形移过位置或改了背景，需要重算。</p>
+</section>
+<label>材质 <select id="preset"><option value="clear">通透</option><option value="white">珍珠</option><option value="black">曜黑</option><option value="frost">磨砂</option></select></label>
+<p id="status" role="status">还未加载文件。</p>
+<canvas id="offlineMotion" aria-label="动态玻璃局部预览" hidden></canvas>
+<img id="result" alt="生成的玻璃纹理预览" hidden>
+</main>
+<script src="fflate.js"></script><script src="liquid-pptx.js"></script><script src="engine.js"></script>
+<script src="demo.js"></script><script src="glass.js"></script><script src="wps.js"></script><script src="motion.js"></script><script src="gifenc.js"></script><script src="motion-gif.js"></script><script src="playback.js"></script><script src="app.js"></script>
+</body></html>
