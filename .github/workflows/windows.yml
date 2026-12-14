@@ -1,0 +1,29 @@
+name: Windows installer
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python test_install.py
+      - run: node test_platform.js
+      - name: Install and remove under isolated APPDATA
+        shell: pwsh
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP '用户 数据'
+          $env:LS_TEST = '1'
+          New-Item -ItemType Directory -Force $env:APPDATA
+          $base = Join-Path $env:APPDATA 'kingsoft\wps\jsaddons'
+          foreach ($op in 'Install','Install','Uninstall','Uninstall') {
+            & ".\$op.cmd"
+            if ($LASTEXITCODE -ne 0) { throw "$op failed" }
+            $xml = [xml](Get-Content "$base\publish.xml" -Raw -Encoding utf8)
+            $registered = $null -ne $xml.SelectSingleNode('//jsplugin[@name="LiquidSlideWPS" and @type="wpp"]')
+            $present = Test-Path "$base\LiquidSlideWPS_1.0.0\panel.html"
+            if ($registered -ne ($op -eq 'Install') -or $present -ne $registered) { throw 'Registration mismatch' }
+          }

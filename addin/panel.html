@@ -64,7 +64,7 @@ details{border-top:1px solid var(--line);padding:7px 0}summary{cursor:pointer;fo
     <p id="status" role="status" aria-live="polite">编辑时可能只显示首帧，请在放映时检查动效。</p>
   </footer></details>
 </main>
-<script src="motion.js"></script><script>/* gifenc 1.0.3, MIT; see licenses/gifenc-MIT.md */
+<script src="platform.js"></script><script src="motion.js"></script><script>/* gifenc 1.0.3, MIT; see licenses/gifenc-MIT.md */
 ;(function(){ const module={exports:{}}; const exports=module.exports; var __defProp = Object.defineProperty;
 var __markAsModule = (target) => __defProp(target, "__esModule", {value: true});
 var __export = (target, all) => {
@@ -973,13 +973,9 @@ var src_default = GIFEncoder;
     if([true,-1,1].includes(shape.HorizontalFlip)||[true,-1,1].includes(shape.VerticalFlip)) throw Error('暂不支持翻转后的图形。');
     if(!Number.isFinite(params.slideWidth)||!Number.isFinite(params.slideHeight)||params.slideWidth<=0||params.slideHeight<=0)
       throw Error('WPS 没有返回幻灯片尺寸。');
-    return {a,slide,shape,params,name:String(shape.Name||'选中图形'),page:Number(slide.SlideIndex||0),fs:a.FileSystem,tag:[pres.FullName,...Object.values(params)].join('|')};
+    return {a,slide,shape,params,name:String(shape.Name||'选中图形'),page:Number(slide.SlideIndex||0),fs:LiquidPlatform.filesystem(a),tag:[pres.FullName,...Object.values(params)].join('|')};
   }
-  function temp(a,label){
-    const dir=String(a.Env.GetTempPath()||'');
-    if(!dir.startsWith('/')&&!/^[A-Z]:[\\/]/i.test(dir))throw Error('WPS 没有返回可用的临时目录。');
-    return dir.replace(/[\\/]+$/,'')+(dir.includes('\\')?'\\':'/')+'LiquidSlide-'+label+'-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.png';
-  }
+  const temp=(app,label)=>LiquidPlatform.temp(app,label,'png');
   function remove(fs,path){try{fs.Remove?.(path);}catch{}}
   function capture(){
     const selected=select(),{a,slide,shape,params,fs}=selected;
@@ -1015,24 +1011,7 @@ var src_default = GIFEncoder;
 
       }
 
-      let raw=fs.readAsBinaryString(path), b64='';
-      if(typeof raw==='string' && raw.startsWith('\x89PNG')) b64=btoa(raw);
-      else if(typeof raw==='string' && raw.startsWith('iVBOR')) b64=raw;
-      else if(typeof raw==='string' && raw.startsWith('data:image/')) b64=raw.split(',')[1];
-      else if(typeof raw==='string' && raw.startsWith('\xff\xd8')) b64=btoa(raw);
-      else if(raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)){
-        const bytes=new Uint8Array(raw);let s='';
-        for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
-        b64=btoa(s);
-      }
-      if(!b64) {
-        try{b64=fs.readAsBase64(path)}catch{}
-        if(!b64)try{
-          let x=new XMLHttpRequest();x.open('GET','file://'+path,false);x.overrideMimeType('text/plain; charset=x-user-defined');x.send();
-          let s=x.responseText.replace(/[\s\S]/g,k=>String.fromCharCode(k.charCodeAt(0)&255));if(s.slice(1,4)==='PNG')b64=btoa(s);
-        }catch{}
-        if(!b64)throw Error('图像读取 '+typeof raw+' '+String(raw?.length)+' '+String(raw).slice(0,8).split('').map(x=>x.charCodeAt(0)).join('.')+' '+path);
-      }
+      const b64=LiquidPlatform.png(fs,path);
       return {url:'data:image/png;base64,'+b64,params,tag:selected.tag,name:selected.name,page:selected.page};
     }finally{remove(fs,path);}
   }
@@ -1043,7 +1022,7 @@ var src_default = GIFEncoder;
     const path=temp(a,'fill');
     try{
       const b=dataUrl.split(',')[1];
-      fs.writeAsBinaryString(path,atob(b));
+      LiquidPlatform.write(fs,path,atob(b));
 
 
       const fill=shape.Fill;
@@ -1263,11 +1242,11 @@ busy('make',async()=>{
  LiquidPlayback.gifBytes(data)
  const {shape,slide,a,fs,tag}=W.selection()
  if(tag!==c.tag)throw Error('选区已变化，请重新生成')
- let path=a.Env.GetTempPath().replace(/\/+$/,'')+'/LS-travel-'+Date.now()+'.gif',str=''
+ let path=LiquidPlatform.temp(a,'travel','gif'),str=''
  for(let i=0;i<data.length;i+=8192)str+=String.fromCharCode(...data.subarray(i,i+8192))
  let pic
  try{
- fs.writeAsBinaryString(path,str)
+ LiquidPlatform.write(fs,path,str)
  pic=slide.Shapes.AddPicture(path,0,-1,left,top,w,h)
  if(!pic)throw Error('WPS 插入失败')
  pic.Name='移动镜片 '+shape.Id;pic.AlternativeText=motionId(shape)

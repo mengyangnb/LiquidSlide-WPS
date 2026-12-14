@@ -22,7 +22,7 @@
     ok(n>=2&&i===b.length-1,'请提供至少两帧的动态 GIF。');return b;
   }
   function insert(app,slide,shape,gif){
-    const data=gifBytes(gif), shapes=slide.Shapes, fs=app.FileSystem;
+    const data=gifBytes(gif), shapes=slide.Shapes, fs=LiquidPlatform.filesystem(app);
     const count=Number(shapes.Count), id=String(shape.Id), rank=Number(shape.ZOrderPosition);
     ok(/^\d+$/.test(id)&&Number.isInteger(rank)&&rank>=1&&rank<=count&&String(shapes.Item(rank).Id)===id,'无法确认图层位置，请重新选中原图形。');
     const box=['Left','Top','Width','Height'].map(k=>Number(shape[k]));
@@ -36,14 +36,12 @@
         ok(!old&&isManaged(s,id)&&String(s.Id)!==id,'有同名图层，未覆盖；请先检查选择窗格。');old=s;
       }
     }
-    const dir=String(app.Env.GetTempPath()||'');
-    ok(/^(\/|[A-Za-z]:[\\/])/.test(dir),'WPS 临时目录不可用。');
-    const path=dir.replace(/[\\/]+$/,'')+(dir.includes('\\')?'\\':'/')+'LiquidMotion-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.gif';
+    const path=LiquidPlatform.temp(app,'motion','gif');
     const pieces=[];
     for(let i=0;i<data.length;i+=16384)pieces.push(String.fromCharCode(...data.subarray(i,i+16384)));
     let added=null,fillTouched=false,oldNameChanged=false;
     try{
-      fs.writeAsBinaryString(path,pieces.join(''));
+      LiquidPlatform.write(fs,path,pieces.join(''));
       added=shapes.AddPicture(path,0,-1,...box);
       ok(added&&Number(shapes.Count)===count+1,'WPS 未添加动图。');
       const rotation=Number(shape.Rotation||0);

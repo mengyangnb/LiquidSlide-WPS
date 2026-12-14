@@ -1,5 +1,6 @@
 """Per-user, offline registration for WPS Presentation. No administrator access."""
 import argparse
+import csv
 import os
 from pathlib import Path
 import shutil
@@ -47,6 +48,23 @@ def matches(doc):
     return found
 
 
+def windows_base():
+    root = os.environ.get("APPDATA", "")
+    check(root and Path(root).is_absolute(), "未找到 APPDATA。")
+    data = Path(root).resolve()
+    check(data.is_dir(), "当前用户应用数据目录不存在。")
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    tasks = subprocess.run([str(system / "tasklist.exe"), "/FO", "CSV", "/NH"],
+                           stdout=subprocess.PIPE, check=True)
+    names = {row[0].lower() for row in csv.reader(tasks.stdout.decode("latin1").splitlines()) if row}
+    check(names and any(n.endswith(".exe") for n in names), "无法检查 WPS 进程。")
+    check(not names.intersection({"wps.exe", "et.exe", "wpp.exe", "wpspdf.exe", "wpsoffice.exe"}),
+          "请先保存文件并完全退出 WPS（包括托盘），再重试。")
+    base = data / "kingsoft" / "wps" / "jsaddons"
+    check(data in base.resolve().parents, "加载项目录指向用户应用数据之外。")
+    return base
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("install", "uninstall"))
@@ -56,8 +74,10 @@ def main():
         fixture = args.fixture_root.resolve()
         check((fixture / ".fixture").is_file(), "测试目录缺少 .fixture 标记。")
         base = fixture / "jsaddons"
+    elif sys.platform == "win32":
+        base = windows_base()
     else:
-        check(sys.platform == "darwin", "仅适用于 macOS。")
+        check(sys.platform == "darwin", "仅支持 Windows 和 macOS。")
         check(os.geteuid() != 0, "请使用普通用户运行，无需 sudo。")
         check(DATA.is_dir(), "未找到 WPS for Mac 容器，请安装并至少打开过一次 WPS。")
         running = subprocess.run(["/usr/bin/pgrep", "-if", r"/(wpsoffice|wps office)\.app/Contents/MacOS/"],
@@ -66,9 +86,9 @@ def main():
         base = DATA / ".kingsoft/wps/jsaddons"
         check(DATA.resolve() in base.resolve().parents, "插件目录指向容器之外，已停止。")
     install = args.operation == "install"
-    source_files = ("index.html", "ribbon.xml")
+    source_files = ("index.html", "ribbon.xml", "panel.html", "platform.js", "wps.js")
     if install:
-        check(all((SRC / s).is_file() for s in source_files), "缺少 addin/index.html 或 ribbon.xml。")
+        check(all((SRC / s).is_file() for s in source_files), "加载项文件不完整，请完整解压安装包。")
         check(not SRC.is_symlink() and not any(p.is_symlink() for p in SRC.rglob("*")),
               "加载项目录中存在符号链接，已停止。")
         dom.parse(str(SRC / "ribbon.xml"))
@@ -79,6 +99,10 @@ def main():
     base.mkdir(parents=True, exist_ok=True)
     xml, target = base / "publish.xml", base / FOLDER
     check(not xml.is_symlink() and not target.is_symlink(), "目标是符号链接，已停止。")
+    if sys.platform == "win32":
+        for item in (base, xml, target):
+            check(not item.exists() or not (item.lstat().st_file_attributes & 1024),
+                  "检测到重解析点，已停止。")
     old = xml.read_bytes() if xml.exists() else None
     doc = parse(old if old is not None else b"<jsplugins/>")
     found = matches(doc)
@@ -128,7 +152,7 @@ def main():
     if args.fixture_root:
         print("测试目录配置检查完成：", args.operation)
     elif install:
-        print("已写入加载项配置。启动 WPS 演示，打开演示文稿，检查 LiquidSlide 选项卡。若未显示，请到「工具 → WPS 加载项」启用 LiquidSlideWPS，确定后用 ⌘Q 退出，再重新打开 PPT。")
+        print("已写入加载项配置。启动 WPS 演示，打开演示文稿，检查 LiquidSlide 选项卡。若未显示，请到「工具 → WPS 加载项」启用 LiquidSlideWPS，确定后完全退出 WPS，再重新打开 PPT。")
     else:
         print("已移除 LiquidSlideWPS。请重新启动 WPS。")
 

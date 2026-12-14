@@ -17,13 +17,9 @@
     if([true,-1,1].includes(shape.HorizontalFlip)||[true,-1,1].includes(shape.VerticalFlip)) throw Error('暂不支持翻转后的图形。');
     if(!Number.isFinite(params.slideWidth)||!Number.isFinite(params.slideHeight)||params.slideWidth<=0||params.slideHeight<=0)
       throw Error('WPS 没有返回幻灯片尺寸。');
-    return {a,slide,shape,params,name:String(shape.Name||'选中图形'),page:Number(slide.SlideIndex||0),fs:a.FileSystem,tag:[pres.FullName,...Object.values(params)].join('|')};
+    return {a,slide,shape,params,name:String(shape.Name||'选中图形'),page:Number(slide.SlideIndex||0),fs:LiquidPlatform.filesystem(a),tag:[pres.FullName,...Object.values(params)].join('|')};
   }
-  function temp(a,label){
-    const dir=String(a.Env.GetTempPath()||'');
-    if(!dir.startsWith('/')&&!/^[A-Z]:[\\/]/i.test(dir))throw Error('WPS 没有返回可用的临时目录。');
-    return dir.replace(/[\\/]+$/,'')+(dir.includes('\\')?'\\':'/')+'LiquidSlide-'+label+'-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.png';
-  }
+  const temp=(app,label)=>LiquidPlatform.temp(app,label,'png');
   function remove(fs,path){try{fs.Remove?.(path);}catch{}}
   function capture(){
     const selected=select(),{a,slide,shape,params,fs}=selected;
@@ -58,9 +54,8 @@
         if(String(selectedId)!==params.id){try{shape.Select?.();}catch{}}
 
       }
-      const raw=fs.readAsBinaryString(path);
-      if(typeof raw!=='string'||!raw.startsWith('\x89PNG\r\n\x1a\n'))throw Error('WPS 未生成可读的整页 PNG，可改用 PPTX 本地工具。');
-      return {url:'data:image/png;base64,'+btoa(raw),params,tag:selected.tag,name:selected.name,page:selected.page};
+      const b64=LiquidPlatform.png(fs,path);
+      return {url:'data:image/png;base64,'+b64,params,tag:selected.tag,name:selected.name,page:selected.page};
     }finally{remove(fs,path);}
   }
   function apply(tag,dataUrl){
@@ -69,7 +64,7 @@
     if(!dataUrl.startsWith('data:image/png;base64,'))throw Error('无法识别生成的 PNG。');
     const path=temp(a,'fill');
     try{
-      fs.writeAsBinaryString(path,atob(dataUrl.split(',')[1]));
+      LiquidPlatform.write(fs,path,atob(dataUrl.split(',')[1]));
       shape.Fill.UserPicture(path);
     }finally{remove(fs,path);}
   }
