@@ -66,6 +66,10 @@ def windows_base():
 
 
 def main():
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("install", "uninstall"))
     parser.add_argument("--fixture-root", type=Path, help="test only: temp folder with .fixture")

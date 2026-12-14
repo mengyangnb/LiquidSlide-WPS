@@ -1,6 +1,6 @@
-# LiquidSlide · WPS for Mac
+# LiquidSlide · WPS 演示
 
-安装或更新时先保存并退出 WPS，运行包内 Install.command。若 WPS 提示加载项有修改，核实名称为 LiquidSlideWPS 后再加载。升级同名版本会替换原加载项目录。卸载使用 Uninstall.command。
+安装和卸载请参阅 [Windows 和 macOS 分平台说明](README.md)。如 WPS 提示插件发生变化，请核实来源再加载。
 
 ## 单程移动和玻璃光学
 

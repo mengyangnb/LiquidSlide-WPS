@@ -1,14 +1,26 @@
-# LiquidSlide for WPS · macOS
+# LiquidSlide for WPS · Windows / macOS
 
 在 WPS 演示里选中形状，把当前位置的背景折射进形状，保留可编辑的文字。也可以设置镜片的起点和终点，生成放映时播放的单程动画。
 
-[下载安装包](https://github.com/mengyangnb/LiquidSlide-WPS/releases/latest/download/LiquidSlide-WPS-macOS.zip) · [操作指南](GUIDE.md) · [反馈问题](https://github.com/mengyangnb/LiquidSlide-WPS/issues)
+[Windows 测试版](https://github.com/mengyangnb/LiquidSlide-WPS/releases/download/v1.1.0-beta.1/LiquidSlide-WPS-Windows.zip) · [macOS 稳定版](https://github.com/mengyangnb/LiquidSlide-WPS/releases/download/v1.0.0/LiquidSlide-WPS-macOS.zip) · [操作指南](GUIDE.md) · [反馈问题](https://github.com/mengyangnb/LiquidSlide-WPS/issues)
 
-An unofficial, local-first liquid glass add-in for WPS Presentation on macOS. Based on [LiquidSlide](https://github.com/ZiChen-Whisper/LiquidSlide) by ZiChen-Whisper.
+An unofficial, local-first liquid glass add-in for WPS Presentation on Windows and macOS. Based on [LiquidSlide](https://github.com/ZiChen-Whisper/LiquidSlide) by ZiChen-Whisper.
 
-## 安装
+## Windows 安装（测试版）
 
-需要 macOS、WPS Office 演示和 Python 3.8 或更高版本。实测环境为 Mac 中文版 WPS，Windows 和 Linux 暂未验证。
+适用于支持 JS 加载项的 Windows 桌面版 WPS 演示。需要 [Python 3.8+](https://www.python.org/downloads/windows/) 和可用的 `py -3` 或 `python` 命令。建议使用 Python 3.12 或更新版本。
+
+1. 先打开一次 WPS 演示，保存文档，再退出所有 WPS 窗口及托盘中的 WPS。
+2. 完整解压 Windows ZIP 到本地目录，以普通用户双击 **Install.cmd**。无需管理员权限。安装器将插件放在当前用户的 `%APPDATA%\kingsoft\wps\jsaddons`，更新 `publish.xml` 前会备份已有配置。
+3. 重新打开 PPTX，进入 **LiquidSlide → 打开动态玻璃**。如果入口没有显示，检查 **工具 → WPS 加载项 → LiquidSlideWPS**，启用后完全退出再重开。若单位策略限制本地加载项，请联系管理员。
+4. 在副本中用图片覆盖背景，插入圆角矩形并应用玻璃。再用空白椭圆生成移动镜片，放映检查终点、保存并重启复查。
+5. 卸载时彻底退出 WPS，双击 **Uninstall.cmd**。
+
+Windows 自动测试覆盖安装器和路径处理，未在 Windows 版 WPS 内实测渲染、动画及重启加载。[WPS 加载项文档](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/wps-integration-mode/wps-addin-development/wps-addin-development-instructions)
+
+## macOS 安装
+
+需要 macOS、WPS Office 演示和 Python 3.8 或更高版本。实测环境为 Mac 中文版 WPS，Linux 暂不支持。
 
 1. 首次使用先打开一次 WPS，保存文稿后按 **⌘Q** 完全退出。
 2. 下载并解压安装包。保留目录结构，双击 **Install.command**。安装器会替换这个安装器管理的同名插件目录，修改注册文件前会备份已有配置。
